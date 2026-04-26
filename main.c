@@ -1,0 +1,181 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define MAX_ARGS 64
+#define DELIM " \t\r\n"
+
+/* Function Prototypes */
+void cmd_help(char **args);
+
+void cmd_ls(char **args) {
+  printf("ls: Placeholder (listing files in %s)\n", args[1] ? args[1] : ".");
+}
+
+void cmd_cd(char **args) {
+  if (args[1] == NULL) {
+    fprintf(stderr, "cd: expected argument\n");
+  } else {
+    printf("cd: Placeholder (changing directory to %s)\n", args[1]);
+  }
+}
+
+void cmd_pwd(char **args) {
+  (void)args;
+  printf("pwd: Placeholder (current path info)\n");
+}
+
+void cmd_cp(char **args) {
+  if (args[1] == NULL || args[2] == NULL) {
+    fprintf(stderr, "cp: expected source and destination\n");
+  } else {
+    printf("cp: Placeholder (copying %s to %s)\n", args[1], args[2]);
+  }
+}
+
+void cmd_rm(char **args) {
+  if (args[1] == NULL) {
+    fprintf(stderr, "rm: expected argument\n");
+  } else {
+    printf("rm: Placeholder (deleting %s)\n", args[1]);
+  }
+}
+
+void cmd_mv(char **args) {
+  if (args[1] == NULL || args[2] == NULL) {
+    fprintf(stderr, "mv: expected source and destination\n");
+  } else {
+    printf("mv: Placeholder (moving %s to %s)\n", args[1], args[2]);
+  }
+}
+
+void cmd_exit(char **args) {
+  (void)args;
+  printf("Goodbye! Hope to see you again\n");
+  exit(0);
+}
+
+
+/* Command structure */
+typedef struct {
+  char *name;
+  void (*func)(char **args);
+  char *description;
+} command_t;
+
+/* Supported commands */
+command_t commands[] = {
+    {"ls", cmd_ls, "List all files and directories in the current path"},
+    {"cd", cmd_cd, "Navigate between directories"},
+    {"pwd", cmd_pwd,
+     "Print the absolute path of the current working directory"},
+    {"cp", cmd_cp, "Copy files or directories"},
+    {"rm", cmd_rm, "Remove files or recursively delete directories"},
+    {"mv", cmd_mv, "Move or rename files and folders"},
+    {"help", cmd_help, "Show this help message"},
+    {"exit", cmd_exit, "Exit the file browser"},
+    {NULL, NULL, NULL}};
+
+
+void cmd_help(char **args) {
+  (void)args;
+  printf("C File Browser System - Available Commands:\n");
+  for (int i = 0; commands[i].name != NULL; i++) {
+    printf("  %-5s - %s\n", commands[i].name, commands[i].description);
+  }
+}
+
+/* REPL Logic */
+void execute(char **args) {
+  if (args[0] == NULL)
+    return;
+
+  // loop over our command array
+  for (int i = 0; commands[i].name != NULL; i++) {
+    // use string compare to find the exact match
+    if (strcmp(args[0], commands[i].name) == 0) {
+      // if there exist a match, execute it
+      commands[i].func(args);
+      return;
+    }
+  }
+  printf("Unknown command: %s. Type 'help' for available commands.\n", args[0]);
+}
+
+/* Split the line into many args*/
+char **split_line(char *line) {
+  int bufsize = MAX_ARGS;
+  int position = 0;
+  char **args = malloc(bufsize * sizeof(char *));
+  char *argument;
+
+  if (!args) {
+    fprintf(stderr, "Allocation error\n");
+    exit(EXIT_FAILURE);
+  }
+
+  // split the line based on delimiter
+  argument = strtok(line, DELIM);
+  while (argument != NULL) {
+    args[position] = argument;
+    position++;
+
+    if (position >= bufsize) {
+      // in real production we may permit more than 64 tokens, but for this app
+      // we have no function that use more than 64 tokens, so we err here
+        fprintf(stderr, "Allocation error\n");
+        exit(EXIT_FAILURE);
+    }
+
+    argument = strtok(NULL, DELIM);
+  }
+  args[position] = NULL;
+  return args;
+}
+
+/*read the line from stdin*/
+char *read_line(void) {
+  char *line = NULL;
+  size_t bufsize = 0;
+
+  int bytesRead = getline(&line, &bufsize, stdin);
+  if (bytesRead == -1) {
+    // if end of file, then exit success
+    if (feof(stdin)) {
+      exit(EXIT_SUCCESS);
+    // if we can't read the line and it's not end of file, something went wrong
+    } else {
+      perror("read_line error");
+      exit(EXIT_FAILURE);
+    }
+  }
+  return line;
+}
+
+void repl_loop(void) {
+  char *line;
+  char **args;
+
+  do {
+    printf("> ");
+    line = read_line();
+    args = split_line(line);
+    execute(args);
+
+    free(line);
+    free(args);
+  } while (1);
+}
+
+int main(int argc, char **argv) {
+  // cast to void to stop compiler warning
+  (void)argc;
+  (void)argv;
+  
+  printf("Type 'help' for commands, 'exit' to quit.\n\n");
+
+  repl_loop();
+
+  return EXIT_SUCCESS;
+}
