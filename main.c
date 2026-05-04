@@ -2,6 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <limits.h>
+#include <errno.h>
 
 #define MAX_ARGS 64
 #define DELIM " \t\r\n"
@@ -10,20 +13,41 @@
 void cmd_help(char **args);
 
 void cmd_ls(char **args) {
-  printf("ls: Placeholder (listing files in %s)\n", args[1] ? args[1] : ".");
+  const char *path = args[1] ? args[1] : ".";
+  DIR *dir = opendir(path);
+
+  if (dir == NULL) {
+    perror("ls");
+    return;
+  }
+
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != NULL) {
+    printf("%s  ", entry->d_name);
+  }
+  printf("\n");
+
+  closedir(dir);
 }
 
 void cmd_cd(char **args) {
   if (args[1] == NULL) {
     fprintf(stderr, "cd: expected argument\n");
   } else {
-    printf("cd: Placeholder (changing directory to %s)\n", args[1]);
+    if (chdir(args[1]) != 0) {
+      perror("cd");
+    }
   }
 }
 
 void cmd_pwd(char **args) {
   (void)args;
-  printf("pwd: Placeholder (current path info)\n");
+  char cwd[PATH_MAX];
+  if (getcwd(cwd, sizeof(cwd)) != NULL) {
+    printf("%s\n", cwd);
+  } else {
+    perror("pwd");
+  }
 }
 
 void cmd_cp(char **args) {
@@ -122,8 +146,8 @@ char **split_line(char *line) {
     position++;
 
     if (position >= bufsize) {
-      // in real production we may permit more than 64 tokens, but for this app
-      // we have no function that use more than 64 tokens, so we err here
+      // in real production we may permit more than 64 words, but for this app
+      // we have no function that use more than 64 words, so we err here
         fprintf(stderr, "Allocation error\n");
         exit(EXIT_FAILURE);
     }
