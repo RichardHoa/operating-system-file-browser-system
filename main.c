@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <limits.h>
 #include <errno.h>
+#include <sys/stat.h>
 
 #define MAX_ARGS 64
 #define DELIM " \t\r\n"
@@ -51,11 +52,50 @@ void cmd_pwd(char **args) {
 }
 
 void cmd_cp(char **args) {
+  // Check for sufficient arguments
   if (args[1] == NULL || args[2] == NULL) {
-    fprintf(stderr, "cp: expected source and destination\n");
-  } else {
-    printf("cp: Placeholder (copying %s to %s)\n", args[1], args[2]);
+    fprintf(stderr, "cp: usage: cp <source> <destination>\n");
+    return;
   }
+
+  // read with rb to avoid corruption
+  FILE *src = fopen(args[1], "rb");
+  if (src == NULL) {
+    perror("cp: source");
+    return;
+  }
+
+  // write with wb to avoid corruption
+  FILE *dst = fopen(args[2], "wb");
+  if (dst == NULL) {
+    perror("cp: destination");
+    fclose(src);
+    return;
+  }
+
+  // determine the optimal buf_size
+  struct stat st;
+  fstat(fileno(src), &st);
+  size_t buf_size = st.st_blksize;
+
+  char buffer[buf_size];
+  size_t bytes_read;
+
+  while ((bytes_read = fread(buffer, 1, sizeof(buffer), src)) > 0) {
+    if (fwrite(buffer, 1, bytes_read, dst) != bytes_read) {
+      perror("cp: write error");
+      fclose(src);
+      fclose(dst);
+      return;
+    }
+  }
+
+  if (ferror(src)) {
+    perror("cp: read error");
+  }
+
+  fclose(src);
+  fclose(dst);
 }
 
 void cmd_rm(char **args) {
