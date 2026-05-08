@@ -98,12 +98,66 @@ void cmd_cp(char **args) {
   fclose(dst);
 }
 
+
+int recursive_rm(const char *path) {
+    DIR *dir = opendir(path);
+    if (!dir) return -1;
+
+    struct dirent *entry;
+    int result = 0;
+
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        // Construct the full path of the entry
+        char full_path[PATH_MAX];
+        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
+
+        struct stat st;
+        if (stat(full_path, &st) == 0) {
+            if (S_ISDIR(st.st_mode)) {
+                if (recursive_rm(full_path) != 0) result = -1;
+            } else {
+                if (unlink(full_path) != 0) result = -1;
+            }
+        } else {
+            result = -1;
+        }
+    }
+
+    closedir(dir);
+
+    if (rmdir(path) != 0) result = -1;
+
+    return result;
+}
+
 void cmd_rm(char **args) {
-  if (args[1] == NULL) {
-    fprintf(stderr, "rm: expected argument\n");
-  } else {
-    printf("rm: Placeholder (deleting %s)\n", args[1]);
-  }
+    if (args[1] == NULL) {
+        fprintf(stderr, "rm: expected argument\n");
+        return;
+    }
+
+    const char *path = args[1];
+    struct stat st;
+
+    if (stat(path, &st) != 0) {
+        perror("rm: cannot access");
+        return;
+    }
+
+    int status;
+    if (S_ISDIR(st.st_mode)) {
+        status = recursive_rm(path);
+    } else {
+        status = unlink(path);
+    }
+
+    if (status != 0) {
+        perror("rm");
+    }
 }
 
 void cmd_mv(char **args) {
