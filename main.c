@@ -162,9 +162,29 @@ void cmd_rm(char **args) {
 
 void cmd_mv(char **args) {
   if (args[1] == NULL || args[2] == NULL) {
-    fprintf(stderr, "mv: expected source and destination\n");
-  } else {
-    printf("mv: Placeholder (moving %s to %s)\n", args[1], args[2]);
+    fprintf(stderr, "mv: usage: mv <source> <destination>\n");
+    return;
+  }
+
+  const char *src = args[1];
+  const char *dst = args[2];
+  char final_dst[PATH_MAX];
+  struct stat st;
+
+  if (stat(dst, &st) == 0 && S_ISDIR(st.st_mode)) {
+    const char *basename = strrchr(src, '/');
+    if (basename == NULL) {
+      basename = src;
+    } else {
+      basename++; // Skip the '/'
+    }
+
+    snprintf(final_dst, sizeof(final_dst), "%s/%s", dst, basename);
+    dst = final_dst;
+  }
+
+  if (rename(src, dst) != 0) {
+    perror("mv");
   }
 }
 
